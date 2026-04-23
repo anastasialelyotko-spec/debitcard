@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Wallet Payment Demo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    :root {
+      --bg-1: #eef3ff;
+      --bg-2: #f6f7fb;
+      --bg-3: #f3ede8;
+      --text: #10131a;
+      --muted: #7d8494;
+      --glass: rgba(255,255,255,.56);
+      --line: rgba(255,255,255,.58);
+      --shadow-xl: 0 30px 70px rgba(24, 34, 58, .16);
+      --shadow-lg: 0 18px 42px rgba(24, 34, 58, .12);
+      --shadow-md: 0 10px 24px rgba(24, 34, 58, .10);
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(154,188,255,.35), transparent 22%),
+        radial-gradient(circle at 84% 16%, rgba(255,198,173,.26), transparent 24%),
+        radial-gradient(circle at 50% 110%, rgba(167,203,255,.18), transparent 28%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 52%, var(--bg-3) 100%);
+      overflow: hidden;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(2px);
+      z-index: 0;
+      opacity: .5;
+    }
+
+    body::before {
+      width: 180px;
+      height: 180px;
+      left: -48px;
+      top: 10%;
+      background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,255,255,0));
+    }
+
+    body::after {
+      width: 240px;
+      height: 240px;
+      right: -80px;
+      bottom: 10%;
+      background: radial-gradient(circle, rgba(255,255,255,.92), rgba(255,255,255,0));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 430px;
+      height: 100vh;
+      margin: 0 auto;
+      padding: max(16px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+      position: relative;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .scene {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      border-radius: 38px;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255,255,255,.40), rgba(255,255,255,.16));
+      border: 1px solid rgba(255,255,255,.58);
+      box-shadow: var(--shadow-xl);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .main-content {
+      position: absolute;
+      inset: 0;
+      transition: filter .45s ease, opacity .45s ease;
+    }
+
+    .main-content.blurred {
+      filter: blur(10px) saturate(.92);
+      opacity: .72;
+    }
+
+    .cards-area {
+      position: absolute;
+      top: 84px;
+      left: 0;
+      right: 0;
+      height: 420px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .card {
+      position: absolute;
+      width: 248px;
+      height: 154px;
+      border-radius: 26px;
+      color: white;
+      padding: 18px;
+      box-shadow: var(--shadow-lg);
+      cursor: grab;
+      pointer-events: auto;
+      touch-action: none;
+      overflow: hidden;
+      transition: transform .18s ease, box-shadow .18s ease, opacity .25s ease;
+      transform-style: preserve-3d;
+    }
+
+    .card.dragging {
+      cursor: grabbing;
+      box-shadow: 0 34px 70px rgba(18, 24, 42, .28);
+      z-index: 30 !important;
+    }
+
+    .card.deposited-source {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,0) 36%),
+        radial-gradient(circle at 88% 0%, rgba(255,255,255,.24), transparent 28%);
+      pointer-events: none;
+    }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: auto -30px -44px auto;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.08);
+      filter: blur(2px);
+      pointer-events: none;
+    }
+
+    .card-top,
+    .card-bottom {
+      position: relative;
+      z-index: 1;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .chip {
+      width: 34px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.58));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+    }
+
+    .signal {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      opacity: .92;
+    }
+
+    .signal span {
+      width: 4px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.95);
+      display: block;
+    }
+
+    .signal span:nth-child(1) { height: 8px; opacity: .55; }
+    .signal span:nth-child(2) { height: 12px; opacity: .7; }
+    .signal span:nth-child(3) { height: 16px; opacity: .88; }
+
+    .card-balance {
+      font-size: 32px;
+      line-height: 1;
+      letter-spacing: -.06em;
+      font-weight: 900;
+      margin-top: 16px;
+      margin-bottom: 18px;
+    }
+
+    .card-dots {
+      font-size: 17px;
+      letter-spacing: .22em;
+      font-weight: 900;
+      opacity: .9;
+    }
+
+    .wallet-zone {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 22px;
+      height: 270px;
+      z-index: 6;
+    }
+
+    .wallet-pocket {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 220px;
+      border-radius: 34px;
+      background: linear-gradient(180deg, #244516 0%, #17330f 100%);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,.06), 0 24px 44px rgba(19, 27, 45, .28);
+      overflow: hidden;
+    }
+
+    .wallet-pocket::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.05), rgba(255,255,255,0) 30%),
+        radial-gradient(circle at 50% 0%, rgba(255,255,255,.05), transparent 32%);
+      pointer-events: none;
+    }
+
+    .wallet-stitch {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      top: 12px;
+      border-radius: 30px;
+      border: 2px dashed rgba(205, 224, 179, .18);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .wallet-mouth {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      top: 92px;
+      height: 116px;
+      border-radius: 26px 26px 18px 18px;
+      background: linear-gradient(180deg, #1f3f12 0%, #17330f 100%);
+      box-shadow:
+        inset 0 2px 0 rgba(255,255,255,.05),
+        0 -6px 14px rgba(0,0,0,.08);
+      overflow: hidden;
+      z-index: 6;
+    }
+
+    .wallet-mouth::before {
+      content: "";
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      top: -20px;
+      height: 38px;
+      border-radius: 0 0 20px 20px;
+      background: #17330f;
+      box-shadow:
+        -84px 0 0 #17330f,
+        84px 0 0 #17330f;
+    }
+
+    .wallet-mouth::after {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      top: 0;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.05);
+    }
+
+    .wallet-cards-stack {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      top: -2px;
+      height: 126px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .stack-card {
+      position: absolute;
+      left: 50%;
+      width: 198px;
+      height: 118px;
+      border-radius: 22px;
+      box-shadow: 0 12px 28px rgba(12, 16, 28, .22);
+      overflow: hidden;
+      transform: translateX(-50%);
+    }
+
+    .stack-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,0) 35%);
+    }
+
+    .stack-card-top {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stack-chip {
+      width: 28px;
+      height: 20px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.58));
+    }
+
+    .stack-signal {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+      opacity: .9;
+    }
+
+    .stack-signal span {
+      width: 3px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.95);
+      display: block;
+    }
+
+    .stack-signal span:nth-child(1) { height: 7px; opacity: .55; }
+    .stack-signal span:nth-child(2) { height: 10px; opacity: .72; }
+    .stack-signal span:nth-child(3) { height: 14px; opacity: .9; }
+
+    .stack-balance {
+      position: absolute;
+      left: 14px;
+      bottom: 32px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -.04em;
+    }
+
+    .stack-dots {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      font-size: 13px;
+      letter-spacing: .18em;
+      font-weight: 900;
+      opacity: .92;
+    }
+
+    .wallet-hit {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      top: -8px;
+      height: 126px;
+      border-radius: 26px;
+      z-index: 9;
+    }
+
+    .wallet-hit.active {
+      box-shadow: 0 0 0 2px rgba(255,255,255,.18) inset, 0 0 40px rgba(152, 193, 255, .16);
+    }
+
+    .wallet-info {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      top: 104px;
+      color: white;
+      z-index: 7;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .wallet-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: rgba(255,255,255,.66);
+      margin-top: 8px;
+      letter-spacing: .02em;
+    }
+
+    .wallet-balance {
+      font-size: 46px;
+      line-height: .95;
+      letter-spacing: -.06em;
+      font-weight: 900;
+    }
+
+    .wallet-eye {
+      position: absolute;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      width: 38px;
+      height: 24px;
+      z-index: 7;
+    }
+
+    .wallet-eye::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 4px solid #9fd270;
+      border-radius: 50% / 60% 60% 40% 40%;
+    }
+
+    .wallet-eye::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 8px;
+      height: 8px;
+      background: #9fd270;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .ok-wrap {
+      position: absolute;
+      left: 50%;
+      bottom: 236px;
+      transform: translateX(-50%);
+      z-index: 9;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .28s ease, transform .28s ease;
+    }
+
+    .ok-wrap.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .ok-btn {
+      border: none;
+      min-width: 126px;
+      height: 54px;
+      border-radius: 18px;
+      background: linear-gradient(90deg, #191e2a, #2b3246);
+      color: white;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: -.02em;
+      box-shadow: 0 18px 34px rgba(18, 24, 42, .22);
+      cursor: pointer;
+    }
+
+    .ok-btn:active {
+      transform: scale(.985);
+    }
+
+    .payment-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      z-index: 20;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+    }
+
+    .payment-overlay.show {
+      display: flex;
+    }
+
+    .payment-scene {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pos-terminal {
+      position: relative;
+      width: 230px;
+      height: 330px;
+      border-radius: 34px;
+      background: linear-gradient(180deg, #1d2230 0%, #0f1420 100%);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,.05), 0 30px 60px rgba(14, 18, 30, .36);
+      overflow: hidden;
+      z-index: 3;
+    }
+
+    .pos-terminal::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,0) 38%),
+        radial-gradient(circle at 80% 0%, rgba(255,255,255,.08), transparent 24%);
+      pointer-events: none;
+    }
+
+    .terminal-screen {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      top: 18px;
+      height: 112px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #e7f5ff, #dce9ff);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+      overflow: hidden;
+    }
+
+    .terminal-screen::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 30% 20%, rgba(255,255,255,.8), transparent 25%),
+        linear-gradient(180deg, rgba(255,255,255,.25), rgba(255,255,255,0));
+    }
+
+    .terminal-wave {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 54px;
+      height: 54px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 3px solid rgba(75, 116, 255, .32);
+      box-shadow:
+        0 0 0 16px rgba(75,116,255,.08),
+        0 0 0 32px rgba(75,116,255,.04);
+    }
+
+    .terminal-pad {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 26px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .terminal-pad span {
+      height: 28px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #2d3448, #1f2536);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+      display: block;
+    }
+
+    .terminal-slot {
+      position: absolute;
+      left: 34px;
+      right: 34px;
+      top: 146px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.36);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.32);
+    }
+
+    .tap-card {
+      position: absolute;
+      width: 184px;
+      height: 116px;
+      border-radius: 22px;
+      box-shadow: 0 18px 40px rgba(16, 20, 32, .24);
+      transform: translateY(160px) rotate(-12deg) scale(.96);
+      opacity: 0;
+      overflow: hidden;
+      z-index: 4;
+      color: white;
+      padding: 14px 16px;
+    }
+
+    .tap-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,0) 35%),
+        radial-gradient(circle at 88% 0%, rgba(255,255,255,.18), transparent 26%);
+    }
+
+    .tap-card-top,
+    .tap-card-bottom {
+      position: relative;
+      z-index: 1;
+    }
+
+    .tap-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .tap-chip {
+      width: 30px;
+      height: 22px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.56));
+    }
+
+    .tap-brand {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: -.02em;
+      margin-bottom: 14px;
+    }
+
+    .tap-number {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: .2em;
+      opacity: .92;
+      margin-bottom: 12px;
+    }
+
+    .tap-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      opacity: .9;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .payment-overlay.show .tap-card {
+      animation: tapToPay 2.7s cubic-bezier(.2,.9,.2,1) forwards;
+    }
+
+    @keyframes tapToPay {
+      0% {
+        transform: translateY(170px) rotate(-12deg) scale(.94);
+        opacity: 0;
+      }
+      12% {
+        opacity: 1;
+      }
+      48% {
+        transform: translateY(42px) rotate(-8deg) scale(1);
+        opacity: 1;
+      }
+      68% {
+        transform: translateY(0px) rotate(-4deg) scale(1.02);
+        opacity: 1;
+      }
+      82% {
+        transform: translateY(-6px) rotate(-4deg) scale(1.01);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-8px) rotate(-4deg) scale(.99);
+        opacity: 0;
+      }
+    }
+
+    .payment-pulse {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      border: 2px solid rgba(115, 174, 255, .34);
+      opacity: 0;
+      z-index: 2;
+    }
+
+    .payment-overlay.show .payment-pulse {
+      animation: payPulse 1.9s ease-out 1.1s forwards;
+    }
+
+    @keyframes payPulse {
+      0% {
+        transform: scale(.46);
+        opacity: .72;
+      }
+      100% {
+        transform: scale(1.22);
+        opacity: 0;
+      }
+    }
+
+    .payment-check {
+      position: absolute;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #1f2636, #0f1420);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-size: 36px;
+      font-weight: 900;
+      box-shadow: 0 22px 34px rgba(15, 20, 32, .28);
+      opacity: 0;
+      z-index: 5;
+    }
+
+    .payment-overlay.show .payment-check {
+      animation: checkPop 1.1s ease 1.55s forwards;
+    }
+
+    @keyframes checkPop {
+      0% {
+        opacity: 0;
+        transform: scale(.6);
+      }
+      60% {
+        opacity: 1;
+        transform: scale(1.06);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="scene">
+      <div class="main-content" id="mainContent">
+        <div class="cards-area" id="cardsArea"></div>
+
+        <div class="ok-wrap" id="okWrap">
+          <button class="ok-btn" id="okBtn">OK</button>
+        </div>
+
+        <div class="wallet-zone">
+          <div class="wallet-hit" id="walletHit"></div>
+
+          <div class="wallet-pocket">
+            <div class="wallet-cards-stack" id="walletStack"></div>
+            <div class="wallet-mouth"></div>
+            <div class="wallet-stitch"></div>
+
+            <div class="wallet-info">
+              <div class="wallet-balance" id="walletBalance">0</div>
+              <div class="wallet-label">Total Balance</div>
+            </div>
+
+            <div class="wallet-eye"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="payment-overlay" id="paymentOverlay">
+        <div class="payment-scene">
+          <div class="payment-pulse"></div>
+          <div class="pos-terminal">
+            <div class="terminal-screen">
+              <div class="terminal-wave"></div>
+            </div>
+            <div class="terminal-slot"></div>
+            <div class="terminal-pad">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+          <div class="tap-card" id="tapCard">
+            <div class="tap-card-top">
+              <div class="tap-chip"></div>
+              <div class="signal"><span></span><span></span><span></span></div>
+            </div>
+            <div class="tap-card-bottom">
+              <div class="tap-brand" id="tapBrand">Nova Vault</div>
+              <div class="tap-number">•••• •••• ••••</div>
+              <div class="tap-footer">
+                <span>Contactless</span>
+                <span>Verified</span>
+              </div>
+            </div>
+          </div>
+          <div class="payment-check">✓</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const cardData = [
+      {
+        id: "card-white",
+        brand: "Nova Vault",
+        amount: 4507,
+        bg: "linear-gradient(135deg, #fcfdff 0%, #edf1fb 100%)",
+        text: "#111827",
+        chip: "linear-gradient(180deg, #dfe4ee, #bfc8da)"
+      },
+      {
+        id: "card-coral",
+        brand: "Amber One",
+        amount: 8264,
+        bg: "linear-gradient(135deg, #ff8c7a 0%, #ffb26b 100%)",
+        text: "#ffffff",
+        chip: "linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.55))"
+      },
+      {
+        id: "card-blue",
+        brand: "Aero Pay",
+        amount: 15492,
+        bg: "linear-gradient(135deg, #6da6ff 0%, #8a7cff 100%)",
+        text: "#ffffff",
+        chip: "linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.58))"
+      },
+      {
+        id: "card-graphite",
+        brand: "Obsidian",
+        amount: 23785,
+        bg: "linear-gradient(135deg, #252a36 0%, #10131a 100%)",
+        text: "#ffffff",
+        chip: "linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.6))"
+      },
+      {
+        id: "card-green",
+        brand: "Mint Flow",
+        amount: 41863,
+        bg: "linear-gradient(135deg, #49c7a9 0%, #7fe7bf 100%)",
+        text: "#ffffff",
+        chip: "linear-gradient(180deg, rgba(255,255,255,.86), rgba(255,255,255,.56))"
+      }
+    ];
+
+    const initialLayout = [
+      { left: 20, top: 10, rotate: -14, z: 1 },
+      { left: 138, top: 32, rotate: 10, z: 2 },
+      { left: 62, top: 134, rotate: -7, z: 3 },
+      { left: 156, top: 162, rotate: 8, z: 4 },
+      { left: 26, top: 234, rotate: -3, z: 5 }
+    ];
+
+    const cardsArea = document.getElementById("cardsArea");
+    const walletHit = document.getElementById("walletHit");
+    const walletStack = document.getElementById("walletStack");
+    const walletBalance = document.getElementById("walletBalance");
+    const okWrap = document.getElementById("okWrap");
+    const okBtn = document.getElementById("okBtn");
+    const paymentOverlay = document.getElementById("paymentOverlay");
+    const tapCard = document.getElementById("tapCard");
+    const tapBrand = document.getElementById("tapBrand");
+    const mainContent = document.getElementById("mainContent");
+
+    let totalBalance = 0;
+    let depositedCount = 0;
+    let dragged = null;
+    let startPointerOffset = { x: 0, y: 0 };
+    let highestZ = 20;
+    let depositedCards = [];
+
+    function formatNumber(n) {
+      return Math.round(n).toLocaleString("en-US");
+    }
+
+    function animateWalletBalance(from, to, duration = 520) {
+      const start = performance.now();
+      function tick(now) {
+        const p = Math.min((now - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const value = Math.round(from + (to - from) * eased);
+        walletBalance.textContent = formatNumber(value);
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function createCard(card, layout) {
+      const el = document.createElement("div");
+      el.className = "card";
+      el.dataset.id = card.id;
+      el.dataset.amount = card.amount;
+      el.dataset.bg = card.bg;
+      el.dataset.text = card.text;
+      el.dataset.brand = card.brand;
+      el.style.background = card.bg;
+      el.style.color = card.text;
+      el.style.left = `${layout.left}px`;
+      el.style.top = `${layout.top}px`;
+      el.style.zIndex = layout.z;
+      el.style.transform = `rotate(${layout.rotate}deg)`;
+
+      el.innerHTML = `
+        <div class="card-top">
+          <div class="chip" style="background:${card.chip}"></div>
+          <div class="signal"><span></span><span></span><span></span></div>
+        </div>
+        <div class="card-bottom">
+          <div class="card-balance">${card.amount}</div>
+          <div class="card-dots">•••• •••• ••••</div>
+        </div>
+      `;
+
+      el.addEventListener("pointerdown", (e) => startDrag(e, el));
+      cardsArea.appendChild(el);
+    }
+
+    function renderCards() {
+      cardData.forEach((card, i) => createCard(card, initialLayout[i]));
+    }
+
+    function startDrag(e, el) {
+      if (el.classList.contains("deposited-source")) return;
+      dragged = el;
+      highestZ += 1;
+      el.style.zIndex = highestZ;
+      el.classList.add("dragging");
+
+      const rect = el.getBoundingClientRect();
+      startPointerOffset.x = e.clientX - rect.left;
+      startPointerOffset.y = e.clientY - rect.top;
+
+      el.setPointerCapture(e.pointerId);
+      walletHit.classList.add("active");
+    }
+
+    function moveDrag(e) {
+      if (!dragged) return;
+
+      const parentRect = cardsArea.getBoundingClientRect();
+      const x = e.clientX - parentRect.left - startPointerOffset.x;
+      const y = e.clientY - parentRect.top - startPointerOffset.y;
+
+      dragged.style.left = `${x}px`;
+      dragged.style.top = `${y}px`;
+      dragged.style.transform = `rotate(0deg) scale(1.03)`;
+
+      const hitRect = walletHit.getBoundingClientRect();
+      const cardRect = dragged.getBoundingClientRect();
+
+      const overlap =
+        cardRect.right > hitRect.left &&
+        cardRect.left < hitRect.right &&
+        cardRect.bottom > hitRect.top &&
+        cardRect.top < hitRect.bottom;
+
+      walletHit.classList.toggle("active", overlap);
+    }
+
+    function endDrag(e) {
+      if (!dragged) return;
+
+      const hitRect = walletHit.getBoundingClientRect();
+      const cardRect = dragged.getBoundingClientRect();
+
+      const overlap =
+        cardRect.right > hitRect.left &&
+        cardRect.left < hitRect.right &&
+        cardRect.bottom > hitRect.top &&
+        cardRect.top < hitRect.bottom;
+
+      if (overlap) {
+        depositCard(dragged);
+      } else {
+        resetCard(dragged);
+      }
+
+      try {
+        dragged.releasePointerCapture(e.pointerId);
+      } catch (_) {}
+
+      walletHit.classList.remove("active");
+      dragged = null;
+    }
+
+    function resetCard(card) {
+      card.classList.remove("dragging");
+      const index = [...cardsArea.children].indexOf(card);
+      const fallback = initialLayout[index] || { left: 60, top: 80, rotate: 0 };
+      card.style.transition = "left .26s ease, top .26s ease, transform .26s ease";
+      card.style.left = `${fallback.left}px`;
+      card.style.top = `${fallback.top}px`;
+      card.style.transform = `rotate(${fallback.rotate}deg) scale(1)`;
+      setTimeout(() => {
+        card.style.transition = "";
+      }, 280);
+    }
+
+    function depositCard(card) {
+      const bg = card.dataset.bg;
+      const amount = Number(card.dataset.amount);
+      const brand = card.dataset.brand;
+
+      card.classList.remove("dragging");
+
+      const parentRect = cardsArea.getBoundingClientRect();
+      const targetX = (parentRect.width / 2) - 95;
+      const targetY = 302;
+
+      card.style.transition = "left .52s cubic-bezier(.2,.9,.2,1), top .52s cubic-bezier(.2,.9,.2,1), transform .52s cubic-bezier(.2,.9,.2,1), opacity .34s ease";
+      card.style.left = `${targetX}px`;
+      card.style.top = `${targetY}px`;
+      card.style.transform = "rotate(0deg) scale(.62)";
+      card.style.opacity = "0";
+
+      setTimeout(() => {
+        card.classList.add("deposited-source");
+        addCardToWallet(bg, brand, amount);
+      }, 420);
+
+      const previous = totalBalance;
+      totalBalance += amount;
+      animateWalletBalance(previous, totalBalance, 620);
+
+      depositedCount += 1;
+      if (depositedCount >= 3) {
+        okWrap.classList.add("show");
+      }
+    }
+
+    function addCardToWallet(bg, brand, amount) {
+      depositedCards.push({ bg, brand, amount });
+      walletStack.innerHTML = "";
+
+      const total = depositedCards.length;
+
+      depositedCards.forEach((item, i) => {
+        const stack = document.createElement("div");
+        stack.className = "stack-card";
+        stack.style.background = item.bg;
+        stack.style.top = `${(total - 1 - i) * 20}px`;
+        stack.style.transform = `translateX(-50%) rotate(0deg)`;
+        stack.style.zIndex = i + 1;
+        stack.style.color = item.bg.includes("#fcfdff") ? "#111827" : "#ffffff";
+
+        stack.innerHTML = `
+          <div class="stack-card-top">
+            <div class="stack-chip"></div>
+            <div class="stack-signal"><span></span><span></span><span></span></div>
+          </div>
+          <div class="stack-balance">${item.amount}</div>
+          <div class="stack-dots">•••• •••• ••••</div>
+        `;
+
+        walletStack.appendChild(stack);
+      });
+    }
+
+    function startPaymentScene() {
+      const last = depositedCards.length
+        ? depositedCards[depositedCards.length - 1]
+        : { bg: "linear-gradient(135deg, #6da6ff 0%, #8a7cff 100%)", brand: "Aero Pay" };
+
+      tapCard.style.background = last.bg;
+      tapCard.style.color = last.bg.includes("#fcfdff") ? "#111827" : "#ffffff";
+      tapBrand.textContent = last.brand;
+
+      mainContent.classList.add("blurred");
+      paymentOverlay.classList.add("show");
+    }
+
+    cardsArea.addEventListener("pointermove", moveDrag);
+    cardsArea.addEventListener("pointerup", endDrag);
+    cardsArea.addEventListener("pointercancel", endDrag);
+
+    okBtn.addEventListener("click", startPaymentScene);
+
+    walletBalance.textContent = "0";
+    renderCards();
+  </script>
+</body>
+</html>
